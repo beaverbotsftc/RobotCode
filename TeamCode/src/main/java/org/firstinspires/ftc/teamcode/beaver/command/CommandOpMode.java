@@ -25,8 +25,13 @@ public abstract class CommandOpMode extends OpMode {
 
     public static long loopNumber = 0;
 
-    protected static int telemetryUpdateWait = 1;
+    protected static int telemetryUpdateWait = 10;
     protected static int telemetryUpdateOffset = 0;
+
+    protected static int bulkUpdateWait1 = 1;
+    protected static int bulkUpdateOffset1 = 0;
+    protected static int bulkUpdateWait2 = 1;
+    protected static int bulkUpdateOffset2 = 0;
 
     public static List<String> telemetryLines = new ArrayList<>();
 
@@ -53,6 +58,7 @@ public abstract class CommandOpMode extends OpMode {
     }
 
     public static boolean checkLoop(int modulo, int offset) {
+        if (loopNumber == 0) return true;
         return (loopNumber - offset) % modulo == 0;
     }
 

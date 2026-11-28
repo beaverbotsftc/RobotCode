@@ -26,7 +26,7 @@ public class Beaver {
         return result;
     }
 
-    public static double modulus(double n, double mod) {
-        return n - Math.floor(n / mod) * mod;
+    public static double modulus(double x, double mod) {
+        return x - Math.floor(x / mod) * mod;
     }
 }

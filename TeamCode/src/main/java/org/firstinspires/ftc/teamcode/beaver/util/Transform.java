@@ -51,6 +51,10 @@ public final class Transform {
         this(x, y, 0.0);
     }
 
+    public Transform(Transform lateral, double angular) {
+        this(lateral.getX(), lateral.getY(), angular);
+    }
+
     public Transform() {
         this(0.0, 0.0, 0.0);
     }
