@@ -1,8 +1,9 @@
 package org.firstinspires.ftc.teamcode.beaver.command;
 
 import com.bylazar.telemetry.PanelsTelemetry;
-import com.bylazar.telemetry.TelemetryManager;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.configuration.LynxConstants;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -23,15 +24,18 @@ public abstract class CommandOpMode extends OpMode {
     private final List<Command> commandsToSchedule = new ArrayList<>();
     private final List<Command> commandsToCancel = new ArrayList<>();
 
+    private LynxModule controlHub;
+    private LynxModule expansionHub;
+
     public static long loopNumber = 0;
 
-    protected static int telemetryUpdateWait = 10;
+    protected static int telemetryUpdateWait = 1;
     protected static int telemetryUpdateOffset = 0;
 
-    protected static int bulkUpdateWait1 = 1;
-    protected static int bulkUpdateOffset1 = 0;
-    protected static int bulkUpdateWait2 = 1;
-    protected static int bulkUpdateOffset2 = 0;
+    protected static int bulkReadWaitControlHub = 1;
+    protected static int bulkReadOffsetControlHub = 0;
+    protected static int bulkReadWaitExpansionHub = 1;
+    protected static int bulkReadOffsetExpansionHub = 0;
 
     public static List<String> telemetryLines = new ArrayList<>();
 
@@ -66,6 +70,14 @@ public abstract class CommandOpMode extends OpMode {
         return checkLoop(telemetryUpdateWait, telemetryUpdateOffset);
     }
 
+    public static boolean isBulkReadControlHubLoop() {
+        return checkLoop(bulkReadWaitControlHub, bulkReadOffsetControlHub);
+    }
+
+    public static boolean isBulkReadExpansionHubLoop() {
+        return checkLoop(bulkReadWaitExpansionHub, bulkReadOffsetExpansionHub);
+    }
+
     public static void addLine(String message) {
         if (!isTelemetryLoop()) return;
 
@@ -87,6 +99,13 @@ public abstract class CommandOpMode extends OpMode {
         String formattedMessage = "[" + subsystem + "] " + message + " @ " + System.nanoTime();
         telemetryLines.add(formattedMessage);
         RobotLog.ww(subsystem, message);
+    }
+
+    private void clearBulkCache() {
+        if (controlHub != null && isBulkReadControlHubLoop())
+            controlHub.clearBulkCache();
+        if (expansionHub != null && isBulkReadExpansionHubLoop())
+            expansionHub.clearBulkCache();
     }
 
     private void updateTelemetry() {
@@ -174,6 +193,12 @@ public abstract class CommandOpMode extends OpMode {
             panelsTelemetry = PanelsTelemetry.INSTANCE.getFtcTelemetry();
 
         loopNumber = 0;
+        telemetryUpdateWait = 1;
+        telemetryUpdateOffset = 0;
+        bulkReadWaitControlHub = 1;
+        bulkReadOffsetControlHub = 0;
+        bulkReadWaitExpansionHub = 1;
+        bulkReadOffsetExpansionHub = 0;
         telemetryLines.clear();
 
         telemetry.setMsTransmissionInterval(0);
@@ -182,6 +207,17 @@ public abstract class CommandOpMode extends OpMode {
         PanelsTelemetry.INSTANCE.getTelemetry().update();
 
         HardwareManager.init(hardwareMap);
+
+        controlHub = null;
+        expansionHub = null;
+        for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+            if (LynxConstants.isEmbeddedSerialNumber(hub.getSerialNumber()))
+                controlHub = hub;
+            else
+                expansionHub = hub;
+        }
+        clearBulkCache();
 
         gamepad = new GamepadEx(gamepad1);
         register(gamepad);
@@ -198,6 +234,7 @@ public abstract class CommandOpMode extends OpMode {
     public final void init_loop() {
         dt = stopwatch.getDt();
         elapsed = stopwatch.getElapsed();
+        clearBulkCache();
         runSubsystems();
         initPeriodic();
         runScheduler();
@@ -209,6 +246,8 @@ public abstract class CommandOpMode extends OpMode {
     public final void start() {
         dt = stopwatch.getDt();
         elapsed = stopwatch.getElapsed();
+        loopNumber = 0;
+        clearBulkCache();
         onStart();
         updateTelemetry();
     }
@@ -216,6 +255,7 @@ public abstract class CommandOpMode extends OpMode {
     public final void loop() {
         dt = stopwatch.getDt();
         elapsed = stopwatch.getElapsed();
+        clearBulkCache();
         runSubsystems();
         periodic();
         runScheduler();

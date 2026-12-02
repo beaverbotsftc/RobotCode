@@ -18,7 +18,7 @@ public class OctoQuadExperiment extends LinearOpMode  {
     static final float X_TICKS_PER_MM = 19.89436789f;
     static final float Y_TICKS_PER_MM = 19.89436789f;
     static final float TCP_OFFSET_X_MM = 0f;
-    static final float TCP_OFFSET_Y_MM = 0f;
+    static final float TCP_OFFSET_Y_MM = -110f;
     static final float IMU_SCALAR = 1.0201f;
 
     // Conversion factor for radians --> degrees
