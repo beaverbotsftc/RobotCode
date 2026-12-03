@@ -1,244 +1,102 @@
 package org.firstinspires.ftc.teamcode.subsystems.swerve;
 
-import org.apache.commons.math3.optim.linear.LinearConstraint;
-import org.apache.commons.math3.optim.linear.LinearConstraintSet;
-import org.apache.commons.math3.optim.linear.LinearObjectiveFunction;
-import org.apache.commons.math3.optim.linear.NonNegativeConstraint;
-import org.apache.commons.math3.optim.linear.Relationship;
-import org.apache.commons.math3.optim.linear.SimplexSolver;
-import org.apache.commons.math3.optim.nonlinear.scalar.GoalType;
+import org.firstinspires.ftc.teamcode.beaver.command.CommandOpMode;
 import org.firstinspires.ftc.teamcode.beaver.command.Subsystem;
 import org.firstinspires.ftc.teamcode.beaver.util.Beaver;
 import org.firstinspires.ftc.teamcode.beaver.util.Transform;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 /// This does everything in the local reference frame
 public class Control implements Subsystem {
-    private static final double b = 0.5;
+    private static final double FEEDFORWARD_WEIGHT = 100;
 
     private final Module[] modules;
-    private final int xSize;
-    private final LinearObjectiveFunction objective;
-    private final SimplexSolver solver = new SimplexSolver();
 
     private final Localizer localizer;
-    private Transform targetWrench;
+
+    private Transform targetTwist;
+
+    double[] feedforwardSteering;
+    double[] feedbackSteering;
+    double[] steeringControl;
 
     public Control(Localizer localizer, Module... modules) {
         this.localizer = localizer;
         this.modules = modules.clone();
-        this.targetWrench = Transform.ZERO;
+        this.targetTwist = Transform.ZERO;
 
-        // steering speed 1, propulsion acceleration 1, steering speed 2, ..., K
-        this.xSize = 2 * this.modules.length + 1;
-
-        double[] objectiveCoefficients = new double[xSize];
-        objectiveCoefficients[xSize - 1] = 1; // maximize K
-        this.objective = new LinearObjectiveFunction(objectiveCoefficients, 0.0);
+        this.feedforwardSteering = new double[modules.length];
+        this.feedbackSteering = new double[modules.length];
+        this.steeringControl = new double[modules.length];
     }
 
-    private LinearConstraintSet buildConstraints() {
-        List<LinearConstraint> list = new ArrayList<>(4 * modules.length + 3);
-
-        for (int module = 0; module < modules.length; module++) {
-            double maxPropulsionAcceleration = modules[module].getMaxPropulsionAcceleration();
-            double minPropulsionAcceleration = modules[module].getMinPropulsionAcceleration();
-            double propulsionVelocity = modules[module].getPropulsionVelocity();
-
-            list.add(oneVariableConstraint(xSize, 2 * module + 0, Relationship.LEQ, modules[module].getMaxSteerSpeed()));
-            list.add(oneVariableConstraint(xSize, 2 * module + 0, Relationship.GEQ, modules[module].getMinSteerSpeed()));
-            list.add(oneVariableConstraint(xSize, 2 * module + 1, Relationship.LEQ, Beaver.isPositive(propulsionVelocity) ? maxPropulsionAcceleration : -minPropulsionAcceleration));
-            list.add(oneVariableConstraint(xSize, 2 * module + 1, Relationship.GEQ, Beaver.isPositive(propulsionVelocity) ? minPropulsionAcceleration : -maxPropulsionAcceleration));
-        }
-
-        double[][] A = ControlMath.A(
-                    modules[0].getContactPatchLength(),
-                    modules[1].getContactPatchLength(),
-                    modules[2].getContactPatchLength(),
-                    modules[3].getContactPatchLength(),
-                    localizer.getLocalVelocity().getTheta(),
-                    targetWrench.getTheta(),
-                    modules[0].getSpringConstantParallel(),
-                    modules[0].getSpringConstantPerpendicular(),
-                    modules[1].getSpringConstantParallel(),
-                    modules[1].getSpringConstantPerpendicular(),
-                    modules[2].getSpringConstantParallel(),
-                    modules[2].getSpringConstantPerpendicular(),
-                    modules[3].getSpringConstantParallel(),
-                    modules[3].getSpringConstantPerpendicular(),
-                    Beaver.smoothAbs(modules[0].getPropulsionVelocity(), 0.01),
-                    Beaver.smoothAbs(modules[1].getPropulsionVelocity(), 0.01),
-                    Beaver.smoothAbs(modules[2].getPropulsionVelocity(), 0.01),
-                    Beaver.smoothAbs(modules[3].getPropulsionVelocity(), 0.01),
-                    modules[0].getAngle() + (Beaver.isNegative(modules[0].getPropulsionVelocity()) ? Math.PI : 0),
-                    modules[1].getAngle() + (Beaver.isNegative(modules[1].getPropulsionVelocity()) ? Math.PI : 0),
-                    modules[2].getAngle() + (Beaver.isNegative(modules[2].getPropulsionVelocity()) ? Math.PI : 0),
-                    modules[3].getAngle() + (Beaver.isNegative(modules[3].getPropulsionVelocity()) ? Math.PI : 0),
-                    modules[0].getRadius(),
-                    modules[1].getRadius(),
-                    modules[2].getRadius(),
-                    modules[3].getRadius(),
-                    targetWrench.getX(),
-                    targetWrench.getY(),
-                    localizer.getLocalVelocity().getX(),
-                    localizer.getLocalVelocity().getY(),
-                    modules[0].getWheelPosition().getX(),
-                    modules[0].getWheelPosition().getY(),
-                    modules[1].getWheelPosition().getX(),
-                    modules[1].getWheelPosition().getY(),
-                    modules[2].getWheelPosition().getX(),
-                    modules[2].getWheelPosition().getY(),
-                    modules[3].getWheelPosition().getX(),
-                    modules[3].getWheelPosition().getY()
-                );
-
-        double[][] c = ControlMath.c(
-                modules[0].getContactPatchLength(),
-                modules[1].getContactPatchLength(),
-                modules[2].getContactPatchLength(),
-                modules[3].getContactPatchLength(),
-                localizer.getLocalVelocity().getTheta(),
-                b,
-                modules[0].getSpringConstantParallel(),
-                modules[0].getSpringConstantPerpendicular(),
-                modules[1].getSpringConstantParallel(),
-                modules[1].getSpringConstantPerpendicular(),
-                modules[2].getSpringConstantParallel(),
-                modules[2].getSpringConstantPerpendicular(),
-                modules[3].getSpringConstantParallel(),
-                modules[3].getSpringConstantPerpendicular(),
-                Beaver.smoothAbs(modules[0].getPropulsionVelocity(), 0.01),
-                Beaver.smoothAbs(modules[1].getPropulsionVelocity(), 0.01),
-                Beaver.smoothAbs(modules[2].getPropulsionVelocity(), 0.01),
-                Beaver.smoothAbs(modules[3].getPropulsionVelocity(), 0.01),
-                modules[0].getAngle() + (Beaver.isNegative(modules[0].getPropulsionVelocity()) ? Math.PI : 0),
-                modules[1].getAngle() + (Beaver.isNegative(modules[1].getPropulsionVelocity()) ? Math.PI : 0),
-                modules[2].getAngle() + (Beaver.isNegative(modules[2].getPropulsionVelocity()) ? Math.PI : 0),
-                modules[3].getAngle() + (Beaver.isNegative(modules[3].getPropulsionVelocity()) ? Math.PI : 0),
-                modules[0].getRadius(),
-                modules[1].getRadius(),
-                modules[2].getRadius(),
-                modules[3].getRadius(),
-                localizer.getLocalVelocity().getX(),
-                localizer.getLocalVelocity().getY(),
-                modules[0].getWheelPosition().getX(),
-                modules[0].getWheelPosition().getY(),
-                modules[1].getWheelPosition().getX(),
-                modules[1].getWheelPosition().getY(),
-                modules[2].getWheelPosition().getX(),
-                modules[2].getWheelPosition().getY(),
-                modules[3].getWheelPosition().getX(),
-                modules[3].getWheelPosition().getY()
-        );
-
-        for (int i = 0; i < 3; i++)
-            list.add(new LinearConstraint(A[i], Relationship.EQ, c[i][0]));
-
-        return new LinearConstraintSet(list);
-    }
-
-    private static LinearConstraint oneVariableConstraint(int numVars, int index, Relationship relationship, double bound) {
-        double[] coefficients = new double[numVars];
-        coefficients[index] = 1;
-        return new LinearConstraint(coefficients, relationship, bound);
-    }
-
-    public void setTargetWrench(Transform targetWrench) {
-        this.targetWrench = targetWrench;
+    public void setTargetTwist(Transform targetTwist) {
+        this.targetTwist = targetTwist;
     }
 
     @Override
     public void periodic() {
-        if (targetWrench.approxEquals(Transform.ZERO)) {
+        if (targetTwist.approxEquals(Transform.ZERO)) {
             for (Module module : modules) {
                 module.setSteerVelocity(0);
-                module.setPropulsionAcceleration(0);
+                module.setPropulsionForce(0);
             }
             return;
         }
-        if (localizer.getLocalVelocity().normSq(1) < 0.01) {
-            // ai
-            double[] angleDeltas = new double[modules.length];
-            double[] driveSigns = new double[modules.length];
-            double[] idealSpeeds = new double[modules.length];
-            double maxIdealSpeed = 0.0;
-            double maxAlignTime = 0.0;
-
-            for (int module = 0; module < modules.length; module++) {
-                Transform idealVelocity = targetWrench.lateral().add(
-                        modules[module].getWheelPosition().perpendicular().scaleLateral(targetWrench.getTheta())
-                );
-
-                double speed = idealVelocity.norm();
-                idealSpeeds[module] = speed;
-                maxIdealSpeed = Math.max(maxIdealSpeed, speed);
-
-                if (Beaver.isApproxZero(speed)) {
-                    angleDeltas[module] = 0.0;
-                    driveSigns[module] = 1.0;
-                    continue;
-                }
-
-                double idealAngle = idealVelocity.heading();
-                double angleDelta = Transform.normalizeAngle(idealAngle - modules[module].getAngle());
-
-                // Shortest-path steering (never turn more than 90 deg)
-                double driveSign = 1.0;
-                if (Math.abs(angleDelta) > Math.PI / 2.0) {
-                    angleDelta = Transform.normalizeAngle(angleDelta + Math.PI);
-                    driveSign = -1.0;
-                }
-
-                angleDeltas[module] = angleDelta;
-                driveSigns[module] = driveSign;
-
-                double maxSteerSpeed = angleDelta >= 0
-                        ? modules[module].getMaxSteerSpeed()
-                        : modules[module].getMinSteerSpeed();
-
-                maxAlignTime = Math.max(maxAlignTime, angleDelta / maxSteerSpeed);
-            }
-
-            // Clamps near-zero error to P-control and prevents 0/0 when already aligned
-            double steerDuration = Math.max(maxAlignTime, 0.5);
-
-            for (int module = 0; module < modules.length; module++) {
-                modules[module].setSteerVelocity(angleDeltas[module] / steerDuration);
-
-                if (maxIdealSpeed < 1e-6) {
-                    modules[module].setPropulsionAcceleration(0.0);
-                } else {
-                    // cos^2 alignment weighting: minimal drive while turning, full drive once aligned
-                    double alignWeight = Math.pow(Math.cos(angleDeltas[module]), 2);
-                    double speedRatio = idealSpeeds[module] / maxIdealSpeed;
-                    double directionalMaxAcc = driveSigns[module] > 0
-                            ? modules[module].getMaxPropulsionAcceleration()
-                            : modules[module].getMinPropulsionAcceleration();
-
-                    // TODO slow down at the start
-                    modules[module].setPropulsionAcceleration(
-                            alignWeight * speedRatio * directionalMaxAcc
-                    );
-                }
-            }
-            return;
+        if (localizer.getLocalVelocity().approxEquals(Transform.ZERO)) {
+            for (Module module : modules)
+                module.setPropulsionForce(0.5);
         }
 
-        LinearConstraintSet constraints = buildConstraints();
-        double[] result = solver.optimize(objective, constraints, GoalType.MAXIMIZE, new NonNegativeConstraint(false)).getPoint();
-        for (int module = 0; module < modules.length; module++) {
-            double propulsionVelocity = modules[module].getPropulsionVelocity();
+        double maxFeedforward = 0;
+        double maxFeedback = 0;
 
-            double steerVelocity          = result[2 * module + 0];
-            double propulsionAcceleration = result[2 * module + 1];
-            modules[module].setSteerVelocity(steerVelocity);
-            modules[module].setPropulsionAcceleration(Beaver.signumZero(propulsionVelocity) * propulsionAcceleration);
+        for (int i = 0; i < modules.length; i++) {
+            // https://colab.research.google.com/drive/1ofWlZbAvxW8pC9NSe1fARY5IW9xyu1W2#scrollTo=7c456295
+            double Vx = localizer.getLocalVelocity().getX();
+            double Vy = localizer.getLocalVelocity().getY();
+            double Omega = localizer.getLocalVelocity().getTheta();
+
+            double V1x = targetTwist.getX();
+            double V1y = targetTwist.getY();
+            double Omega1 = targetTwist.getTheta();
+
+            double wx = modules[i].getWheelPosition().getX();
+            double wy = modules[i].getWheelPosition().getY();
+
+            double phi = modules[i].getAngle();
+
+            feedforwardSteering[i] = Beaver.safeDiv(-Omega * V1x * wx - Omega * V1y * wy + Omega1 * Vx * wx + Omega1 * Vy * wy - V1x * Vy + V1y * Vx, Omega * Omega * wx * wx + Omega * Omega * wy * wy - 2 * Omega * Vx * wy + 2 * Omega * Vy * wx + Vx * Vx + Vy * Vy);
+
+            CommandOpMode.addData("ff" + i, feedforwardSteering[i]);
+
+            // This is in units of radians and represents the difference between ideal angle and actual angle
+            feedbackSteering[i] = Transform.normalizeAngle(-phi + Math.atan2(Omega * wx + Vy, -Omega * wy + Vx));
+
+            CommandOpMode.addData("fb" + i, feedbackSteering[i]);
+
+            maxFeedforward = Math.max(maxFeedforward, Math.abs(feedforwardSteering[i]));
+            maxFeedback = Math.max(maxFeedback, Math.abs(feedbackSteering[i]));
+        }
+
+        double weightedMaxSteeringControl = 0;
+        for (int i = 0; i < modules.length; i++) {
+            steeringControl[i] = FEEDFORWARD_WEIGHT * Beaver.safeDiv(feedforwardSteering[i], maxFeedback) + feedbackSteering[i];
+            double maxSteerSpeed = steeringControl[i] > 0 ? modules[i].getMaxSteerSpeed() : modules[i].getMinSteerSpeed();
+            weightedMaxSteeringControl = Math.max(weightedMaxSteeringControl, Math.abs(steeringControl[i] / maxSteerSpeed));
+        }
+
+        for (int i = 0; i < modules.length; i++) {
+            double steerVelocity = steeringControl[i] / weightedMaxSteeringControl;
+
+            if (Math.abs(steerVelocity) * CommandOpMode.getAverageDt() * 10 > Math.abs(feedbackSteering[i])) steerVelocity = feedbackSteering[i] / (CommandOpMode.getAverageDt() * 10);
+            modules[i].setSteerVelocity(steerVelocity);
+
+            modules[i].setPropulsionForce(targetTwist.norm());
         }
     }
 

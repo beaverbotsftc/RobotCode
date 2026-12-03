@@ -24,8 +24,8 @@ public class SwerveExperiment1 extends CommandOpMode {
     Control control;
 
     public void onInit() {
-        PhotonCore.experimental.setMaximumParallelCommands(8);
-        PhotonCore.enable();
+        //PhotonCore.experimental.setMaximumParallelCommands(8);
+        //PhotonCore.enable();
 
         localizer = new Localizer();
         voltageSensor = new VoltageSensor();
@@ -42,7 +42,7 @@ public class SwerveExperiment1 extends CommandOpMode {
     }
 
     public void onStart() {
-        telemetryUpdateWait = 20;
+        //telemetryUpdateWait = 20;
 
         control = new Control(localizer, module1, module2, module3, module4);
 
@@ -50,13 +50,13 @@ public class SwerveExperiment1 extends CommandOpMode {
 
         schedule(
                 new Repeat(() ->
-                        control.setTargetWrench(new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -gamepad.getRightX())
-                        )
+                        control.setTargetTwist(new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -gamepad.getRightX()))
                 )
         );
     }
 
     public void periodic() {
-        addData("dt", getDt());
+        addData("dt", getDt() * 1000);
+        addData("GetRightX", gamepad.getRightX());
     }
 }

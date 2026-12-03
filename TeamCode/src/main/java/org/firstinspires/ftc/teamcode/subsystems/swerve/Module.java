@@ -14,9 +14,9 @@ import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.VoltageSensor;
 
 public class Module implements Subsystem {
-    private static final String[] STEER_ACTUATOR_NAME =   {"front left swervo",         "front right swervo",         "back left swervo",         "back right swervo"        };
-    private static final String[] STEER_ENCODER_NAME = {"front left swervo encoder", "front right swervo encoder", "back left swervo encoder", "back right swervo encoder"};
-    private static final String[] PROPULSION_ACTUATOR_NAME = {"front left drive", "front right drive", "back left drive", "back right drive"};
+    private static final String[] STEER_ACTUATOR_NAME =      {"front left swervo",         "front right swervo",         "back left swervo",         "back right swervo"        };
+    private static final String[] STEER_ENCODER_NAME =       {"front left swervo encoder", "front right swervo encoder", "back left swervo encoder", "back right swervo encoder"};
+    private static final String[] PROPULSION_ACTUATOR_NAME = {"front left drive",          "front right drive",          "back left drive",          "back right drive"};
 
 
     // From https://www.desmos.com/calculator/u6bq0cdtqv
@@ -86,7 +86,7 @@ public class Module implements Subsystem {
     private DoubleRing timeHistory;
 
     private double steerVelocity;
-    private double propulsionAcceleration;
+    private double propultionForce;
 
 
 
@@ -126,13 +126,13 @@ public class Module implements Subsystem {
     }
 
     // rad/s^2
-    public double getMaxPropulsionAcceleration() {
-        return getPropulsionAcceleration(voltageSensor.getVoltage());
+    public double getMaxPropulsionForce() {
+        return getPropulsionForce(voltageSensor.getVoltage());
     }
 
     // rad/s^2
-    public double getMinPropulsionAcceleration() {
-        return getPropulsionAcceleration(-voltageSensor.getVoltage());
+    public double getMinPropulsionForce() {
+        return getPropulsionForce(-voltageSensor.getVoltage());
     }
 
     public double getPropulsionVelocity() {
@@ -140,34 +140,12 @@ public class Module implements Subsystem {
     }
 
     public double getLoadTorque() {
-        // https://colab.research.google.com/drive/1ofWlZbAvxW8pC9NSe1fARY5IW9xyu1W2#scrollTo=g0MjlaaSlYRJ
-        // The wheels act like springs, so forces $\vec{F}_i$ are generated on each one. Assume that the displacement $x$ along the wheel relative to the ground is $\vec{d}_i(x)$ (in the local wheel frame). Define $v_i^\ast=\omega_i r_i$ to be how quickly the wheel is spinning (this could be different from $v_\parallel$). Know that it takes $t(x) = \frac{x}{v^\ast}$ to get there relative to the wheel from $x=0$. Therefore, $\vec{\delta}(x) = t(x) (\vec{v}' - v^\ast \hat{\imath})$, and ${\vec{F}_s}_i' = -\displaystyle\int_0^L \vec{\delta}_i(x) \circ \vec{k}_i \mathrm{d} x$ ($\circ$ represents the Hadamard product). Translating it back into the robot's frame yields ${\vec{F}_s}_i = \mathbf{R}_{\phi_i} {\vec{F}_s}_i'$.
-
-        double omegaWheel = getPropulsionVelocity(); // rad/s (output shaft)
-        double r = RADIUS[i];
-        double vStarAbs = Math.abs(omegaWheel) * r;
-
-        double phi = getAngle() + (omegaWheel < 0 ? Math.PI : 0.0);
-        double cos = Math.cos(phi);
-        double sin = Math.sin(phi);
-
-        // Velocity of this wheel hub in the robot frame: v_hub = v_robot + omega_robot x p_wheel
-        Transform pos = getWheelPosition();
-        double vxRobot = localizer.getLocalVelocity().getX() - localizer.getLocalVelocity().getTheta() * pos.getY();
-        double vyRobot = localizer.getLocalVelocity().getY() + localizer.getLocalVelocity().getTheta() * pos.getX();
-
-        // Rotate hub velocity into the local wheel frame (R_{-phi} * v_hub)
-        double vParallel = cos * vxRobot + sin * vyRobot;
-
-        double L = CONTACT_PATCH_LENGTH[i];
-        double fParallelLocal = -(L * L) /  Beaver.nonzero(2.0 * vStarAbs, 0.01)
-                * SPRING_CONSTANT_PARALLEL[i] * (vParallel - vStarAbs);
-
-        // Resisting torque felt by the drive motor output shaft (N*m)
-        return Beaver.signumZero(omegaWheel) * r * fParallelLocal;
+        // TODO
+        return 0;
     }
 
     public double getRequiredPropulsionVoltage(double acceleration) {
+        // TODO unused
         double eta = PROPULSION_POWER_GEARBOX_EFFICIENCY[i];
         double G = PROPULSION_POWER_GEAR_RATIO[i];
         double R = PROPULSION_POWER_RESISTANCE[i];
@@ -184,7 +162,7 @@ public class Module implements Subsystem {
                 + (R / (eta * G * k_t)) * tau;
     }
 
-    public double getPropulsionAcceleration(double voltage) {
+    public double getPropulsionForce(double voltage) {
         double eta = PROPULSION_POWER_GEARBOX_EFFICIENCY[i];
         double G = PROPULSION_POWER_GEAR_RATIO[i];
         double R = PROPULSION_POWER_RESISTANCE[i];
@@ -230,8 +208,8 @@ public class Module implements Subsystem {
         steerVelocityHistory.set(-1, velocity);
     }
 
-    public void setPropulsionAcceleration(double acceleration) {
-        propulsionAcceleration = acceleration;
+    public void setPropulsionForce(double force) {
+        propultionForce = force;
     }
 
     public double getSteerVelocity() {
@@ -253,11 +231,13 @@ public class Module implements Subsystem {
 
 
     public void periodic() {
+        CommandOpMode.addData("Wheel " + i, getAngle());
+        CommandOpMode.addData("Steer velocity" + i, steerVelocity);
         if (Beaver.isApproxZero(steerVelocity))
             steerActuator.setPower(0);
         else
             steerActuator.setPower(0.3 * Math.copySign(STEER_POWER_SCALAR[i] / (2000 * Math.PI / Math.abs(steerVelocity) - STEER_POWER_MIN_PERIOD[i]) + STEER_POWER_AT_MIN_VELOCITY[i], steerVelocity));
-        propultionActuator.setPower(0.5 * getRequiredPropulsionVoltage(propulsionAcceleration) / voltageSensor.getVoltage());
+        propultionActuator.setPower(0.5 * 12 * propultionForce / voltageSensor.getVoltage());
 
         steerEncoderHistory.append(steerEncoder.getVoltage());
         steerVelocityHistory.append(steerVelocity);

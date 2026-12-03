@@ -11,14 +11,14 @@ public class Localizer implements Subsystem {
     private OctoQuad octoquad;
 
     private static final int DEADWHEEL_PORT_X = 7;
-    private static final int DEADWHEEL_PORT_Y = 0;
+    private static final int DEADWHEEL_PORT_Y = 6;
     private static final OctoQuad.EncoderDirection DEADWHEEL_X_DIR = OctoQuad.EncoderDirection.REVERSE;
     private static final OctoQuad.EncoderDirection DEADWHEEL_Y_DIR = OctoQuad.EncoderDirection.FORWARD;
     private static final float X_TICKS_PER_MM = 19.89436789f;
     private static final float Y_TICKS_PER_MM = 19.89436789f;
     private static final float TCP_OFFSET_X_MM = 0f;
     private static final float TCP_OFFSET_Y_MM = -110f;
-    private static final float IMU_SCALAR = 1.0201f;
+    private static final float IMU_SCALAR = 1.0183f;
 
     private Transform position = Transform.ZERO;
     private Transform velocity = Transform.ZERO;

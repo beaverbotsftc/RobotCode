@@ -406,6 +406,7 @@ public final class Transform {
 
     /** Normalizes an angle into $[-\pi, \pi)$ */
     public static double normalizeAngle(double radians) {
+        // Negative numbers modulusing to negative actually is good here
         double angle = radians % (2 * Math.PI);
         if (angle > Math.PI) angle -= 2 * Math.PI;
         if (angle <= -Math.PI) angle += 2 * Math.PI;
