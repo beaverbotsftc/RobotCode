@@ -197,9 +197,8 @@ public class Module implements Subsystem {
 
     public double getAngle() {
         // TODO: Account for latency
-        return Beaver.modulus(
-                getAngleFromVoltage(steerEncoder.getVoltage()),
-                2 * Math.PI
+        return -Transform.normalizeAngle(
+                getAngleFromVoltage(steerEncoder.getVoltage())
         );
     }
 
@@ -231,13 +230,11 @@ public class Module implements Subsystem {
 
 
     public void periodic() {
-        CommandOpMode.addData("Wheel " + i, getAngle());
-        CommandOpMode.addData("Steer velocity" + i, steerVelocity);
         if (Beaver.isApproxZero(steerVelocity))
             steerActuator.setPower(0);
         else
-            steerActuator.setPower(0.3 * Math.copySign(STEER_POWER_SCALAR[i] / (2000 * Math.PI / Math.abs(steerVelocity) - STEER_POWER_MIN_PERIOD[i]) + STEER_POWER_AT_MIN_VELOCITY[i], steerVelocity));
-        propultionActuator.setPower(0.5 * 12 * propultionForce / voltageSensor.getVoltage());
+            steerActuator.setPower(-Math.copySign(STEER_POWER_SCALAR[i] / (2000 * Math.PI / Math.abs(steerVelocity) - STEER_POWER_MIN_PERIOD[i]) + STEER_POWER_AT_MIN_VELOCITY[i], steerVelocity));
+        propultionActuator.setPower(12 * propultionForce / voltageSensor.getVoltage());
 
         steerEncoderHistory.append(steerEncoder.getVoltage());
         steerVelocityHistory.append(steerVelocity);

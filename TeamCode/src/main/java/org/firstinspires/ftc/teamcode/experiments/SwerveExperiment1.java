@@ -50,7 +50,7 @@ public class SwerveExperiment1 extends CommandOpMode {
 
         schedule(
                 new Repeat(() ->
-                        control.setTargetTwist(new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -gamepad.getRightX()))
+                        control.setTargetTwist(new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -gamepad.getRightX()).rotateLateral(localizer.getPosition().getTheta()))
                 )
         );
     }

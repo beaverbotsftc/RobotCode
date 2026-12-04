@@ -10,8 +10,8 @@ import org.firstinspires.ftc.teamcode.beaver.util.Transform;
 public class Localizer implements Subsystem {
     private OctoQuad octoquad;
 
-    private static final int DEADWHEEL_PORT_X = 7;
-    private static final int DEADWHEEL_PORT_Y = 6;
+    private static final int DEADWHEEL_PORT_X = 6;
+    private static final int DEADWHEEL_PORT_Y = 7;
     private static final OctoQuad.EncoderDirection DEADWHEEL_X_DIR = OctoQuad.EncoderDirection.REVERSE;
     private static final OctoQuad.EncoderDirection DEADWHEEL_Y_DIR = OctoQuad.EncoderDirection.FORWARD;
     private static final float X_TICKS_PER_MM = 19.89436789f;

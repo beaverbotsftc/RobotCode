@@ -9,11 +9,12 @@ import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import static java.lang.Math.*;
 
 /// This does everything in the local reference frame
 public class Control implements Subsystem {
-    // Overshooting may occur if K_FEEDBACK * dt > 1
-    private static final double K_FEEDBACK = 20;
+    private static final double K_FEEDBACK = 10;
+    private static final double K_FEEDFORWARD = 4;
 
     private final Module[] modules;
 
@@ -44,7 +45,11 @@ public class Control implements Subsystem {
             }
             return;
         }
-        // TODO: What if currentTwist is Transform.ZERO?
+        currentTwist = currentTwist.add(targetTwist.subtract(currentTwist).scale(K_FEEDFORWARD * CommandOpMode.getAverageDt()));
+
+        if (currentTwist.approxEquals(Transform.ZERO, 1e-9)) {
+            currentTwist = Transform.FORWARD;
+        }
         // TODO: 180 flip trick
 
         double maxWeightedSteerControl = 0;
@@ -52,6 +57,7 @@ public class Control implements Subsystem {
         for (int i = 0; i < modules.length; i++) {
             // https://colab.research.google.com/drive/1ofWlZbAvxW8pC9NSe1fARY5IW9xyu1W2
             double phi = modules[i].getAngle();
+            CommandOpMode.addData("phi " + i, phi);
             
             double Vx_star_0 = currentTwist.getX();
             double Vy_star_0 = currentTwist.getY();
@@ -64,28 +70,30 @@ public class Control implements Subsystem {
             double wx = modules[i].getWheelPosition().getX();
             double wy = modules[i].getWheelPosition().getY();
 
-            double feedback = -phi + Math.atan2(Omega_star_0 * wx + Vy_star_0, -Omega_star_0 * wy + Vx_star_0);
+            double feedback = Transform.normalizeAngle(-phi + Math.atan2(Omega_star_0 * wx + Vy_star_0, -Omega_star_0 * wy + Vx_star_0));
             double feedforward = Beaver.safeDiv((-Omega_star_0 * wx - Vy_star_0) * (-Vx_star_0 + Vx_star_1 + wy * (Omega_star_0 - Omega_star_1)), (Omega_star_0 * wx + Vy_star_0) * (Omega_star_0 * wx + Vy_star_0) + (-Omega_star_0 * wy + Vx_star_0) * (-Omega_star_0 * wy + Vx_star_0))
                                + Beaver.safeDiv((-Omega_star_0 * wy + Vx_star_0) * (-Vy_star_0 + Vy_star_1 + wx * (-Omega_star_0 + Omega_star_1)), (Omega_star_0 * wx + Vy_star_0) * (Omega_star_0 * wx + Vy_star_0) + (-Omega_star_0 * wy + Vx_star_0) * (-Omega_star_0 * wy + Vx_star_0));
-            steerControl[i] = K_FEEDBACK * feedback + feedforward;
+
+            steerControl[i] = K_FEEDBACK * feedback + K_FEEDFORWARD * feedforward;
 
             if (steerControl[i] < 0)
-                maxWeightedSteerControl = Math.max(maxWeightedSteerControl, Math.abs(steerControl[i] / modules[i].getMinSteerVelocity()));
+                maxWeightedSteerControl = Math.max(maxWeightedSteerControl, Math.abs(steerControl[i] / modules[i].getMinSteerSpeed()));
             else
-                maxWeightedSteerControl = Math.max(maxWeightedSteerControl, Math.abs(steerControl[i] / modules[i].getMaxSteerVelocity()));
+                maxWeightedSteerControl = Math.max(maxWeightedSteerControl, Math.abs(steerControl[i] / modules[i].getMaxSteerSpeed()));
         }
 
         for (int i = 0; i < modules.length; i++) {
-            double steerVelocity;
-            if (steerControl[i] < 0)
-                steerVelocity = steerControl[i] / maxWeightedSteerControl * modules[i].getMinSteerVelocity();
-            else
-                steerVelocity = steerControl[i] / maxWeightedSteerControl * modules[i].getMaxSteerVelocity();
+            double steerVelocity = steerControl[i];
+            if (maxWeightedSteerControl > 1)
+                if (steerVelocity < 0)
+                    steerVelocity = steerControl[i] / maxWeightedSteerControl;
+                else
+                    steerVelocity = steerControl[i] / maxWeightedSteerControl;
 
             modules[i].setSteerVelocity(steerVelocity);
 
             // TODO: Traction control
-            modules[i].setPropulsionForce(targetTwist.norm());
+            modules[i].setPropulsionForce(targetTwist.norm(1) * 0.4);
         }
     }
 

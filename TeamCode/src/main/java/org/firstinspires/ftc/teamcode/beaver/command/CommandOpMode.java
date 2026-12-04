@@ -5,6 +5,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.configuration.LynxConstants;
 import com.qualcomm.robotcore.util.RobotLog;
+import com.seattlesolvers.solverslib.photon.PhotonCore;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.GamepadEx;
@@ -208,8 +209,10 @@ public abstract class CommandOpMode extends OpMode {
 
         HardwareManager.init(hardwareMap);
 
-        controlHub = null;
-        expansionHub = null;
+        controlHub = PhotonCore.CONTROL_HUB;
+        expansionHub = PhotonCore.EXPANSION_HUB;
+        // This is totally wrong
+        /*
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
             if (LynxConstants.isEmbeddedSerialNumber(hub.getSerialNumber()))
@@ -217,6 +220,7 @@ public abstract class CommandOpMode extends OpMode {
             else
                 expansionHub = hub;
         }
+         */
         clearBulkCache();
 
         gamepad = new GamepadEx(gamepad1);
