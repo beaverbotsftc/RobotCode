@@ -68,8 +68,8 @@ public class Module implements Subsystem {
     private static final double[] RADIUS = {0.063/2, 0.063/2, 0.063/2, 0.063/2};
 
     // From https://www.desmos.com/calculator/epqxgvjcss
-    private static final double[] ENCODER_ANGLE_COEFFICIENT = {1.95079477029, 1.95932798727, 1.95810950893, 1.95055824555};
-    private static final double[] ENCODER_ANGLE_OFFSET = {-1.79842950985, -3.07398813953, -4.32566015554, -4.91776510616};
+    private static final double[] ENCODER_ANGLE_COEFFICIENT = {-1.95079477029, -1.95932798727, -1.95810950893, -1.95055824555};
+    private static final double[] ENCODER_ANGLE_OFFSET = {1.79842950985, 3.07398813953, 4.32566015554, 4.91776510616};
 
 
     private final CachedCRServo steerActuator;
@@ -196,9 +196,14 @@ public class Module implements Subsystem {
     }
 
     public double getAngle() {
-        // TODO: Account for latency
-        return -Transform.normalizeAngle(
+        return Transform.normalizeAngle(getAngleFromVoltage(steerEncoder.getVoltage())
+        );
+    }
+
+    public double getProjectedAngle() {
+        return Transform.normalizeAngle(
                 getAngleFromVoltage(steerEncoder.getVoltage())
+                + integrateSteering(CommandOpMode.getElapsed() - STEER_LATENCY[i])
         );
     }
 
@@ -215,17 +220,15 @@ public class Module implements Subsystem {
         return steerVelocity;
     }
 
-    public double getPastSteerVelocity(double time) {
+    public double integrateSteering(double time) {
         int index = timeHistory.binarySearch(time);
-        if (index == timeHistory.getCount()) return steerVelocity;
-        if (index == timeHistory.getStoredCount() - 1) return steerVelocityHistory.get(index);
-
-        double before = timeHistory.get(index);
-        double after = timeHistory.get(index + 1);
-
-        double t = (time - before) / (after - before);
-
-        return steerVelocityHistory.get(index + 1) * t + steerVelocityHistory.get(index) * (1 - t);
+        if (index >= timeHistory.getStoredCount() - 1) return steerVelocity * (CommandOpMode.getElapsed() - time);
+        double integral = 0;
+        integral += steerVelocityHistory.get(index) * (timeHistory.get(index + 1) - time);
+        for (int j = index + 1; j < timeHistory.getStoredCount() - 1; j++) {
+            integral += steerVelocityHistory.get(j) * (timeHistory.get(j + 1) - timeHistory.get(j));
+        }
+        return integral;
     }
 
 

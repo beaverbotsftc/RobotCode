@@ -52,8 +52,11 @@ public class DoubleRing {
         int low = 0;
         int high = getStoredCount() - 1;
 
+        if (target < get(low)) return low;
+        if (target > get(high)) return high;
+
         while (low <= high) {
-            int mid = (low + high) >>> 1;
+            int mid = (low + high) / 2;
             double val = get(mid);
 
             if (val < target) {

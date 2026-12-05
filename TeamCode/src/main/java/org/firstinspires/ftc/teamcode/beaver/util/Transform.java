@@ -244,7 +244,11 @@ public final class Transform {
     }
 
     public double dot(Transform other) {
-        return x * other.x + y * other.y;
+        return this.dot(other, 0);
+    }
+
+    public double dot(Transform other, double angularWeight) {
+        return this.x * other.x + this.y * other.y + angularWeight * angularWeight * theta * other.theta;
     }
 
     /** 2D Cross product (wedge product): $x_1 y_2 - y_1 x_2$ */
