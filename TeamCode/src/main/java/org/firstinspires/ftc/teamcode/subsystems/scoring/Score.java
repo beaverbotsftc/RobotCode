@@ -34,8 +34,7 @@ public class Score implements Command {
 
     @Override
     public boolean periodic() {
-        double elapsed = stopwatch.getElapsed();
-        transfer.setSpeed(Math.sin(2 * 2 * Math.PI * elapsed) + 1 * elapsed);
-        return elapsed > 0.75;
+        transfer.setSpeed(Math.sin(2 * 2 * Math.PI * stopwatch.getElapsed()) / 1.3 + 0.3);
+        return false;
     }
 }

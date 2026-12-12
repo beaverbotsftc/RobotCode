@@ -3,11 +3,15 @@ package org.firstinspires.ftc.teamcode.teleop;
 import com.seattlesolvers.solverslib.photon.PhotonCore;
 
 import org.firstinspires.ftc.teamcode.beaver.command.CommandOpMode;
+import org.firstinspires.ftc.teamcode.beaver.command.premade.Cycle;
+import org.firstinspires.ftc.teamcode.beaver.command.premade.Instant;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.Parallel;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.Repeat;
+import org.firstinspires.ftc.teamcode.beaver.command.premade.WaitUntil;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Router;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Selector;
 import org.firstinspires.ftc.teamcode.beaver.util.Transform;
+import org.firstinspires.ftc.teamcode.subsystems.Flower;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Score;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Shooter;
@@ -30,11 +34,13 @@ public class TeleOp extends CommandOpMode {
 
     Transfer transfer;
     Shooter shooter;
+    Flower flower;
 
     public void onInit() {
         PhotonCore.experimental.setMaximumParallelCommands(8);
         PhotonCore.enable();
         localizer = new Localizer();
+        localizer.reset();
         voltageSensor = new VoltageSensor();
         module1 = new Module(0, localizer, voltageSensor);
         module2 = new Module(1, localizer, voltageSensor);
@@ -43,8 +49,9 @@ public class TeleOp extends CommandOpMode {
 
         transfer = new Transfer();
         shooter = new Shooter(voltageSensor);
+        flower = new Flower();
 
-        register(localizer, voltageSensor, module1, module2, module3, module4, transfer, shooter);
+        register(localizer, voltageSensor, module1, module2, module3, module4, transfer, shooter, flower);
     }
 
     public void initPeriodic() {
@@ -61,17 +68,25 @@ public class TeleOp extends CommandOpMode {
         transfer.setStopper(true);
 
         schedule(
+                new Repeat(() -> flower.setOut(gamepad.getYPressedToggle())),
                 new Repeat(() -> {
-                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -5 * gamepad.getRightX() * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta());
+                        control.setDefense(gamepad.getX());
+                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta());
                         if (direction.norm(1) > 1) direction = direction.unit(1);
 
-                        control.setTargetTwist(direction.scale(gamepad.getRightTrigger()));
+                        control.setTargetTwist(direction.scale(gamepad.getRightTrigger() + 0.3 * gamepad.getLeftTrigger() + 0.1));
                     }
                 ),
-                new Router(new Selector(() -> gamepad.getRightBumper() ? 0 : 1),
-                        new Score(transfer),
-                        new Repeat(() -> transfer.setSpeed((gamepad.getLeftStickPressed() ? 1 : 0) + (gamepad.getRightStickPressed() ? -1 : 0)))
-                )
+                new Router(new Selector(() -> {
+                    if (gamepad.getRightBumper()) return 1;
+                    return 0;
+                }),
+                    new Repeat(() -> transfer.setSpeed((gamepad.getLeftStickPressedToggle() ? 1 : 0) + (gamepad.getRightStickPressed() ? -1.3 : 0))),
+                    new Score(transfer)
+                ),
+                new Repeat(() -> {
+                    if (gamepad.getBJustPressed()) localizer.setPosition(new Transform(localizer.getPosition().getX(), localizer.getPosition().getY(), 0));
+                })
         );
     }
 
@@ -79,6 +94,6 @@ public class TeleOp extends CommandOpMode {
         addData("dt", getDt() * 1000);
         addData("GetRightX", gamepad.getRightX());
         shooter.setSpeed(300);
-        shooter.setHood(0.8);
+        shooter.setHood(1);
     }
 }

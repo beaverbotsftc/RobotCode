@@ -20,8 +20,13 @@ public class Localizer implements Subsystem {
     private static final float TCP_OFFSET_Y_MM = -110f;
     private static final float IMU_SCALAR = 1.0183f;
 
+    private Transform rawPosition = Transform.ZERO;
+    private Transform rawVelocity = Transform.ZERO;
+
     private Transform position = Transform.ZERO;
     private Transform velocity = Transform.ZERO;
+
+    private Transform offset = Transform.ZERO;
 
     public Localizer() {
         octoquad = HardwareManager.claim("octoquad");
@@ -37,8 +42,6 @@ public class Localizer implements Subsystem {
         octoquad.setLocalizerImuHeadingScalar(IMU_SCALAR);
         octoquad.setLocalizerVelocityIntervalMS((int) (CommandOpMode.getAverageDt() * 1000));
         octoquad.setI2cRecoveryMode(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
-
-        octoquad.resetLocalizerAndCalibrateIMU();
     }
 
     public boolean isReady() {
@@ -50,12 +53,25 @@ public class Localizer implements Subsystem {
 
         OctoQuad.LocalizerDataBlock localizerData = octoquad.readLocalizerData();
         if (!localizerData.crcOk) {
-            position = position.add(velocity.scale(CommandOpMode.getDt()));
+            double dt = CommandOpMode.getDt();
+            rawPosition = rawPosition.add(rawVelocity.scale(dt));
+            position = position.add(velocity.scale(dt));
             return;
         }
 
-        position = new Transform((double) localizerData.posX_mm / 1000, (double) localizerData.posY_mm / 1000, localizerData.heading_rad);
-        velocity = new Transform((double) localizerData.velX_mmS / 1000, (double) localizerData.velY_mmS / 1000, localizerData.velHeading_radS);
+        rawPosition = new Transform(
+                (double) localizerData.posX_mm / 1000,
+                (double) localizerData.posY_mm / 1000,
+                localizerData.heading_rad
+        );
+        rawVelocity = new Transform(
+                (double) localizerData.velX_mmS / 1000,
+                (double) localizerData.velY_mmS / 1000,
+                localizerData.velHeading_radS
+        );
+
+        position = offset.compose(rawPosition);
+        velocity = rawVelocity.toGlobalVelocity(offset);
     }
 
     public Transform getPosition() {
@@ -68,12 +84,20 @@ public class Localizer implements Subsystem {
     }
 
     public Transform getLocalVelocity() {
-        return velocity.rotateLateral(-position.getTheta());
+        return velocity.toLocalVelocity(position);
     }
 
     public void setPosition(Transform position) {
+        offset = position.compose(rawPosition.inverse());
         this.position = position;
+        this.velocity = rawVelocity.toGlobalVelocity(offset);
+    }
 
-        octoquad.setLocalizerPose((int) Math.round(position.getX() * 1000), (int) Math.round(position.getY() * 1000), (float) position.getTheta());
+    public void reset() {
+        octoquad.resetLocalizerAndCalibrateIMU();
+        rawPosition = Transform.ZERO;
+        rawVelocity = Transform.ZERO;
+        position = offset;
+        velocity = Transform.ZERO;
     }
 }

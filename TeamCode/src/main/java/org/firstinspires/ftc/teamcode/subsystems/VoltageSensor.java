@@ -45,4 +45,10 @@ public class VoltageSensor implements Subsystem {
     public double getVoltage() {
         return Math.max(voltage, 5); // Just to prevent division by zero errors, should never spike below 7, let alone 5.
     }
+
+    public double getPowerScale() {
+        double currentDraw = (13 /* Nominal voltage */ - getVoltage()) / (0.15 /* Internal resistance */);
+        if (currentDraw < 16) return 1;
+        return 1 / ((currentDraw - 16) / 10 + 1);
+    }
 }

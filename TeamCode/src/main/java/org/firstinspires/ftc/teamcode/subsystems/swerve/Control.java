@@ -13,7 +13,7 @@ import static java.lang.Math.*;
 
 /// This does everything in the local reference frame
 public class Control implements Subsystem {
-    private static final double K_FEEDBACK = 6;
+    private static final double K_FEEDBACK = 10;
     private static final double K_FEEDFORWARD = 6;
 
     private final Module[] modules;
@@ -23,6 +23,7 @@ public class Control implements Subsystem {
     private Transform currentTwist = Transform.ZERO;
     private Transform targetTwist = Transform.ZERO;
     private boolean flipped = false;
+    private boolean defense = false;
 
     private double[] steerControl;
 
@@ -35,6 +36,10 @@ public class Control implements Subsystem {
 
     public void setTargetTwist(Transform targetTwist) {
         this.targetTwist = targetTwist;
+    }
+
+    public void setDefense(boolean defense) {
+        this.defense = defense;
     }
 
     private double flip(double x) {
@@ -54,6 +59,15 @@ public class Control implements Subsystem {
 
     @Override
     public void periodic() {
+        if (defense) {
+            currentTwist = Transform.ZERO;
+            for (Module module : modules) {
+                module.setPropulsionForce(0);
+                module.setSteerVelocity(K_FEEDBACK * (module.getWheelPosition().angleTo(Transform.ZERO) - module.getAngle()));
+            }
+            return;
+        }
+
         if (targetTwist.approxEquals(Transform.ZERO)) {
             for (Module module : modules) {
                 module.setSteerVelocity(0);

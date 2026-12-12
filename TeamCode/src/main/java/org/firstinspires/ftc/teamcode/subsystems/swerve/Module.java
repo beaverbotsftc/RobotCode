@@ -237,7 +237,7 @@ public class Module implements Subsystem {
             steerActuator.setPower(0);
         else
             steerActuator.setPower(-Math.copySign(STEER_POWER_SCALAR[i] / (2000 * Math.PI / Math.abs(steerVelocity) - STEER_POWER_MIN_PERIOD[i]) + STEER_POWER_AT_MIN_VELOCITY[i], steerVelocity));
-        propultionActuator.setPower(12 * propultionForce / voltageSensor.getVoltage());
+        propultionActuator.setPower(12 * propultionForce / voltageSensor.getVoltage() * voltageSensor.getPowerScale());
 
         steerEncoderHistory.append(steerEncoder.getVoltage());
         steerVelocityHistory.append(steerVelocity);
