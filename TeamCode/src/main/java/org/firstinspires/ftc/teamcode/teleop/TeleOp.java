@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.VoltageSensor;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Control;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Module;
+import org.opencv.features2d.SIFT;
 
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp
 public class TeleOp extends CommandOpMode {
@@ -66,7 +67,7 @@ public class TeleOp extends CommandOpMode {
         addData("Is ready", localizer.isReady());
         addData("Side", side);
 
-        if (gamepad.getAJustPressed())
+        if (gamepad.getXJustPressed())
             if (side == Side.RED) side = Side.BLUE;
             else side = Side.RED;
     }
@@ -86,6 +87,10 @@ public class TeleOp extends CommandOpMode {
                 new Repeat(() -> {
                         control.setDefense(gamepad.getX());
                         Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta() + Math.PI / 2 * (side == Side.RED ? 1 : -1));
+                        if (gamepad.getAPressedToggle()) {
+                            double targetHeading = Math.round(localizer.getPosition().getTheta() / Math.PI * 2) * Math.PI / 2;
+                            direction = direction.withTheta((targetHeading - localizer.getPosition().getTheta()) * 0.8);
+                        }
                         if (direction.norm(1) > 1) direction = direction.unit(1);
 
                         control.setTargetTwist(direction.scale(gamepad.getRightTrigger() + 0.3 * gamepad.getLeftTrigger() + 0.1));
@@ -99,7 +104,7 @@ public class TeleOp extends CommandOpMode {
                     new Score(transfer)
                 ),
                 new Repeat(() -> {
-                    if (gamepad.getBJustPressed()) localizer.setPosition(new Transform(localizer.getPosition().getX(), localizer.getPosition().getY(), 0));
+                    if (gamepad.getBJustPressed()) localizer.setPosition(localizer.getPosition().withTheta(side == Side.RED ? Math.PI / 2 : -Math.PI / 2));
                 }),
                 new Repeat(() -> turret.setAngle(localizer.getPosition().relativeAngleTo(new Transform(Math.copySign(0.4966807948, localizer.getPosition().getX()), 0.3354486814 * (side == Side.RED ? -1 : 1))))),
                 new Repeat(() -> localizer.setHiveAngles(
@@ -107,7 +112,8 @@ public class TeleOp extends CommandOpMode {
                         Math.PI / 6 * (gamepadAssistant.getY() ? 1 : -1),
                         gamepadAssistant.getDpadUp() || gamepadAssistant.getDpadDown(),
                         gamepadAssistant.getY() || gamepadAssistant.getX()
-                ))
+                )),
+                new Repeat(() -> voltageSensor.setOverrideSlowdown(gamepadAssistant.getRightBumper() && gamepadAssistant.getLeftBumper()))
         );
     }
 

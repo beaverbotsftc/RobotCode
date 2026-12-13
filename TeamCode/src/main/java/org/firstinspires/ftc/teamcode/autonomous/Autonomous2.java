@@ -71,7 +71,7 @@ public class Autonomous2 extends CommandOpMode {
         flower = new Flower();
         flower.setOut(false);
 
-        localizer.setPosition(new Transform(x.applyAsDouble(0), y.applyAsDouble(0), 0));
+        localizer.setPosition(new Transform(x.applyAsDouble(0), y.applyAsDouble(0), Math.PI));
         Localizer.noResetOnInit();
 
         register(voltageSensor, localizer, module1, module2, module3, module4, control, shooter, transfer, flower);
@@ -114,7 +114,7 @@ public class Autonomous2 extends CommandOpMode {
                                     new Transform(
                                             xPidf.update(x.applyAsDouble((getElapsed() - start) / 5) - position.getX(), new double[]{}, getDt()),
                                             yPidf.update(y.applyAsDouble((getElapsed() - start) / 5) - position.getY(), new double[]{}, getDt()),
-                                            thetaPidf.update(-position.getTheta(), new double[]{}, getDt())
+                                            thetaPidf.update(Math.PI-position.getTheta(), new double[]{}, getDt())
                                     ).rotateLateral(-position.getTheta())
                             );
                         })

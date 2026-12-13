@@ -13,7 +13,7 @@ detector = apriltag(
 
 CAMERA_Z = 0
 CAMERA_ROLL = 0
-CAMERA_PITCH = -np.pi / 2
+CAMERA_PITCH = -34.594905 / 180 * np.pi# -np.pi / 2
 
 W = 320
 H = 240

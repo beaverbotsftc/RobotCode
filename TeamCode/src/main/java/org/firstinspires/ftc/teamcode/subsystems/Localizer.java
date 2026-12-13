@@ -103,7 +103,7 @@ public class Localizer implements Subsystem {
         velocity = rawVelocity.toGlobalVelocity(offset);
 
         if (useRed || useBlue) {
-            limelight.updatePythonInputs(getPosition().getTheta(), redAngle, blueAngle, (useRed ? 0b01 : 0) + (useBlue ? 0b10 : 0), 0, 0, 0, 0);
+            limelight.updatePythonInputs(getPosition().getTheta() + Math.PI, redAngle, blueAngle, (useRed ? 0b01 : 0) + (useBlue ? 0b10 : 0), 0, 0, 0, 0);
             LLResult result = limelight.getLatestResult();
             if (result == lastResult) return;
             lastResult = result;
@@ -114,8 +114,9 @@ public class Localizer implements Subsystem {
             double chi2 = output[6];
             if (chi2 > 3 || chi2 < 0.5) return;
 
-            Transform observed = new Transform(output[0], output[1]);
-            setPosition(getPosition().lateral().scale(0.99).add(observed.add(getVelocity().scale(result.getStaleness() / 1000.0)).scale(0.01)).withTheta(getPosition().getTheta()));
+            Transform observed = new Transform(output[0], output[1]).add(Transform.FORWARD.rotate(getPosition().getTheta()).scale(6.06711).withTheta(Math.PI)).add(getVelocity().scale(result.getStaleness() / 1000.0));
+            double k = 0.99999999999999999;
+            setPosition(getPosition().lateral().scale(k).add(observed.scale(1 - k)).withTheta(getPosition().getTheta()));
         }
     }
 

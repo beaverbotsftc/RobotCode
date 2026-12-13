@@ -14,7 +14,8 @@ public class VoltageSensor implements Subsystem {
     private final int readOffset;
 
     private double voltage;
-    private static double internalResistance;
+    private static double internalResistance = 0.15;
+    private boolean overrideSlowdown;
 
     public VoltageSensor(int readFrequency, int readOffset) {
         this.readFrequency = readFrequency;
@@ -27,6 +28,8 @@ public class VoltageSensor implements Subsystem {
             sensor2 = null;
             RobotLog.ee("VoltageSensor", "Expansion Hub not found.");
         }
+
+        overrideSlowdown = false;
     }
 
     public VoltageSensor() {
@@ -47,8 +50,19 @@ public class VoltageSensor implements Subsystem {
         return Math.max(voltage, 5); // Just to prevent division by zero errors, should never spike below 7, let alone 5.
     }
 
+    public void setOverrideSlowdown(boolean overrideSlowdown) {
+        this.overrideSlowdown = overrideSlowdown;
+    }
+
+    public static void setInternalResistance(double internalResistance) {
+        VoltageSensor.internalResistance = internalResistance;
+    }
+
     public double getPowerScale() {
+        if (overrideSlowdown) return 1;
+
         double currentDraw = (13 /* Base voltage */ - getVoltage()) / (internalResistance);
+        CommandOpMode.addData("currentdraw", currentDraw);
         if (currentDraw < 18) return 1;
         return 1 / (Math.pow(((currentDraw - 18) / 6), 2) + 1);
     }
