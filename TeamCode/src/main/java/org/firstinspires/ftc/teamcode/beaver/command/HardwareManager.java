@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.beaver.command;
 
+import android.content.Context;
+
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -46,5 +48,9 @@ public final class HardwareManager {
             throw new AlreadyClaimedException(String.format("Hardware with ID: '%s' already claimed, cannot claim it again.", id));
         claimedHardwareIds.add(id);
         return get(classOrInterface, id);
+    }
+
+    public static Context getContext() {
+        return hardwareMap.appContext;
     }
 }

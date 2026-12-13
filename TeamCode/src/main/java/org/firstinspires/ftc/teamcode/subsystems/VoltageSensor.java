@@ -14,6 +14,7 @@ public class VoltageSensor implements Subsystem {
     private final int readOffset;
 
     private double voltage;
+    private static double internalResistance;
 
     public VoltageSensor(int readFrequency, int readOffset) {
         this.readFrequency = readFrequency;
@@ -47,8 +48,8 @@ public class VoltageSensor implements Subsystem {
     }
 
     public double getPowerScale() {
-        double currentDraw = (13 /* Nominal voltage */ - getVoltage()) / (0.15 /* Internal resistance */);
-        if (currentDraw < 16) return 1;
-        return 1 / ((currentDraw - 16) / 10 + 1);
+        double currentDraw = (13 /* Base voltage */ - getVoltage()) / (internalResistance);
+        if (currentDraw < 18) return 1;
+        return 1 / (Math.pow(((currentDraw - 18) / 6), 2) + 1);
     }
 }

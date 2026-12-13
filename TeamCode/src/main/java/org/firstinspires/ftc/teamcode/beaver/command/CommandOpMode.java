@@ -44,6 +44,7 @@ public abstract class CommandOpMode extends OpMode {
     private Telemetry panelsTelemetry;
 
     protected GamepadEx gamepad;
+    protected GamepadEx gamepadAssistant;
 
     private static final Stopwatch stopwatch = new Stopwatch();
     private static double dt;
@@ -224,7 +225,8 @@ public abstract class CommandOpMode extends OpMode {
         clearBulkCache();
 
         gamepad = new GamepadEx(gamepad1);
-        register(gamepad);
+        gamepadAssistant = new GamepadEx(gamepad2);
+        register(gamepad, gamepadAssistant);
 
         stopwatch.reset();
         stopwatch.getDt();

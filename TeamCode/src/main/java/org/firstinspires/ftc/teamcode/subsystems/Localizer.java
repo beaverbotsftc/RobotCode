@@ -1,10 +1,13 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.hardware.digitalchickenlabs.OctoQuad;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 
 import org.firstinspires.ftc.teamcode.beaver.command.CommandOpMode;
 import org.firstinspires.ftc.teamcode.beaver.command.HardwareManager;
 import org.firstinspires.ftc.teamcode.beaver.command.Subsystem;
+import org.firstinspires.ftc.teamcode.beaver.util.Assets;
 import org.firstinspires.ftc.teamcode.beaver.util.Transform;
 
 public class Localizer implements Subsystem {
@@ -20,6 +23,11 @@ public class Localizer implements Subsystem {
     private static final float TCP_OFFSET_Y_MM = -110f;
     private static final float IMU_SCALAR = 1.0183f;
 
+    private static boolean resetOnInit = true;
+
+    private Limelight3A limelight;
+    private LLResult lastResult;
+
     private Transform rawPosition = Transform.ZERO;
     private Transform rawVelocity = Transform.ZERO;
 
@@ -27,6 +35,11 @@ public class Localizer implements Subsystem {
     private Transform velocity = Transform.ZERO;
 
     private Transform offset = Transform.ZERO;
+
+    private double redAngle;
+    private double blueAngle;
+    private boolean useRed;
+    private boolean useBlue;
 
     public Localizer() {
         octoquad = HardwareManager.claim("octoquad");
@@ -42,10 +55,26 @@ public class Localizer implements Subsystem {
         octoquad.setLocalizerImuHeadingScalar(IMU_SCALAR);
         octoquad.setLocalizerVelocityIntervalMS((int) (CommandOpMode.getAverageDt() * 1000));
         octoquad.setI2cRecoveryMode(OctoQuad.I2cRecoveryMode.MODE_1_PERIPH_RST_ON_FRAME_ERR);
+
+        if (resetOnInit) reset();
+        yesResetOnInit();
+
+        limelight = HardwareManager.claim("localization limelight");
+        limelight.uploadPython(Assets.read("localization.py"), 9);
+        limelight.pipelineSwitch(9);
+        limelight.setPollRateHz(100);
+        limelight.start();
     }
 
     public boolean isReady() {
         return octoquad.getLocalizerStatus() == OctoQuad.LocalizerStatus.RUNNING;
+    }
+
+    public void setHiveAngles(double redAngle, double blueAngle, boolean useRed, boolean useBlue) {
+        this.redAngle = redAngle;
+        this.blueAngle = blueAngle;
+        this.useRed = useRed;
+        this.useBlue = useBlue;
     }
 
     public void periodic() {
@@ -72,6 +101,22 @@ public class Localizer implements Subsystem {
 
         position = offset.compose(rawPosition);
         velocity = rawVelocity.toGlobalVelocity(offset);
+
+        if (useRed || useBlue) {
+            limelight.updatePythonInputs(getPosition().getTheta(), redAngle, blueAngle, (useRed ? 0b01 : 0) + (useBlue ? 0b10 : 0), 0, 0, 0, 0);
+            LLResult result = limelight.getLatestResult();
+            if (result == lastResult) return;
+            lastResult = result;
+
+            double[] output = result.getPythonOutput();
+            if (output == null || output.length != 8) return;
+
+            double chi2 = output[6];
+            if (chi2 > 3 || chi2 < 0.5) return;
+
+            Transform observed = new Transform(output[0], output[1]);
+            setPosition(getPosition().lateral().scale(0.99).add(observed.add(getVelocity().scale(result.getStaleness() / 1000.0)).scale(0.01)).withTheta(getPosition().getTheta()));
+        }
     }
 
     public Transform getPosition() {
@@ -99,5 +144,13 @@ public class Localizer implements Subsystem {
         rawVelocity = Transform.ZERO;
         position = offset;
         velocity = Transform.ZERO;
+    }
+
+    public static void noResetOnInit() {
+        resetOnInit = false;
+    }
+
+    public static void yesResetOnInit() {
+        resetOnInit = true;
     }
 }

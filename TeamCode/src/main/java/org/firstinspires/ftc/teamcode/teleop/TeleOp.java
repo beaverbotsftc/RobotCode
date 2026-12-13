@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.beaver.command.premade.Repeat;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.WaitUntil;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Router;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Selector;
+import org.firstinspires.ftc.teamcode.beaver.util.Side;
 import org.firstinspires.ftc.teamcode.beaver.util.Transform;
 import org.firstinspires.ftc.teamcode.subsystems.Flower;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
@@ -17,6 +18,7 @@ import org.firstinspires.ftc.teamcode.subsystems.scoring.Score;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.VoltageSensor;
+import org.firstinspires.ftc.teamcode.subsystems.scoring.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Control;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Module;
 
@@ -35,6 +37,9 @@ public class TeleOp extends CommandOpMode {
     Transfer transfer;
     Shooter shooter;
     Flower flower;
+    Turret turret;
+
+    Side side;
 
     public void onInit() {
         PhotonCore.experimental.setMaximumParallelCommands(8);
@@ -50,16 +55,25 @@ public class TeleOp extends CommandOpMode {
         transfer = new Transfer();
         shooter = new Shooter(voltageSensor);
         flower = new Flower();
+        turret = new Turret();
 
-        register(localizer, voltageSensor, module1, module2, module3, module4, transfer, shooter, flower);
+        side = Side.RED;
+
+        register(localizer, voltageSensor, module1, module2, module3, module4);
     }
 
     public void initPeriodic() {
         addData("Is ready", localizer.isReady());
+        addData("Side", side);
+
+        if (gamepad.getAJustPressed())
+            if (side == Side.RED) side = Side.BLUE;
+            else side = Side.RED;
     }
 
     public void onStart() {
         //telemetryUpdateWait = 20;
+        register(transfer, shooter, flower, turret);
 
         control = new Control(localizer, module1, module2, module3, module4);
 
@@ -71,7 +85,7 @@ public class TeleOp extends CommandOpMode {
                 new Repeat(() -> flower.setOut(gamepad.getYPressedToggle())),
                 new Repeat(() -> {
                         control.setDefense(gamepad.getX());
-                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta());
+                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta() + Math.PI / 2 * (side == Side.RED ? 1 : -1));
                         if (direction.norm(1) > 1) direction = direction.unit(1);
 
                         control.setTargetTwist(direction.scale(gamepad.getRightTrigger() + 0.3 * gamepad.getLeftTrigger() + 0.1));
@@ -86,7 +100,14 @@ public class TeleOp extends CommandOpMode {
                 ),
                 new Repeat(() -> {
                     if (gamepad.getBJustPressed()) localizer.setPosition(new Transform(localizer.getPosition().getX(), localizer.getPosition().getY(), 0));
-                })
+                }),
+                new Repeat(() -> turret.setAngle(localizer.getPosition().relativeAngleTo(new Transform(Math.copySign(0.4966807948, localizer.getPosition().getX()), 0.3354486814 * (side == Side.RED ? -1 : 1))))),
+                new Repeat(() -> localizer.setHiveAngles(
+                        Math.PI / 6 * (gamepadAssistant.getDpadUp() ? 1 : -1),
+                        Math.PI / 6 * (gamepadAssistant.getY() ? 1 : -1),
+                        gamepadAssistant.getDpadUp() || gamepadAssistant.getDpadDown(),
+                        gamepadAssistant.getY() || gamepadAssistant.getX()
+                ))
         );
     }
 

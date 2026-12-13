@@ -72,6 +72,7 @@ public class Autonomous1Blue extends CommandOpMode {
         flower.setOut(false);
 
         localizer.setPosition(new Transform(-x.applyAsDouble(0), -y.applyAsDouble(0), 0));
+        Localizer.noResetOnInit();
 
         register(voltageSensor, localizer, module1, module2, module3, module4, control, shooter, transfer, flower);
     }
