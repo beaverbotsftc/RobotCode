@@ -16,8 +16,8 @@ public class Shooter implements Subsystem {
     private static final double SHOOTER_TOLERANCE = 0.01;
     private static final double HOOD_TOLERANCE = 0.01;
 
-    private static final double HOOD_LOW = 0.71;//0.36;//0.39;//0.36;//0.265;
-    private static final double HOOD_HIGH = 0.97;//0.63;//0.63;//0.575;//0.64;//0.510;
+    private static final double HOOD_LOW = 1;//0.71;//0.36;//0.39;//0.36;//0.265;
+    private static final double HOOD_HIGH = 0;//0.97;//0.63;//0.63;//0.575;//0.64;//0.510;
     private PIDF pidf = new PIDF(new PIDF.K(0.01, 0, 0.002, new double[] {0.025}, 0, 1, 1, 0, 0.1));
 
     private CachedMotor shooter;

@@ -63,7 +63,7 @@ public class VoltageSensor implements Subsystem {
 
         double currentDraw = (13 /* Base voltage */ - getVoltage()) / (internalResistance);
         CommandOpMode.addData("currentdraw", currentDraw);
-        if (currentDraw < 18) return 1;
-        return 1 / (Math.pow(((currentDraw - 18) / 6), 2) + 1);
+        if (currentDraw < 16) return 1;
+        return 1 / (Math.pow(((currentDraw - 16) / 10), 2) + 1);
     }
 }

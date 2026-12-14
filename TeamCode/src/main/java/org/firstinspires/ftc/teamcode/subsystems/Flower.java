@@ -17,6 +17,6 @@ public class Flower implements Subsystem {
     }
 
     public void periodic() {
-        flower.setPosition(out ? 0.573 : 0.42);
+        flower.setPosition(out ? 0.573 - 0.03 : 0.36);
     }
 }

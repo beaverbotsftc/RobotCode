@@ -20,6 +20,7 @@ public class Turret implements Subsystem {
 
     public void setAngle(double angle) {
         CommandOpMode.addData("a-O", angle - OFFSET);
+        if (Math.abs(Transform.normalizeAngle(angle - Math.PI)) > Math.PI / 4) return;
         turret.setPosition((Transform.normalizeAngle(-angle - OFFSET) / GEAR_RATIO / (355.0 / 360.0 /* Axon MAX+ */) / Math.PI) / 2 + 0.5);
     }
 }

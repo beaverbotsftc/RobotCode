@@ -34,7 +34,7 @@ public class Score implements Command {
 
     @Override
     public boolean periodic() {
-        transfer.setSpeed(Math.sin(2 * 2 * Math.PI * stopwatch.getElapsed()) / 1.3 + 0.3);
+        transfer.setSpeed(Math.sin(1.5 * 2 * Math.PI * stopwatch.getElapsed()) / 1.3 + 0.3);
         return false;
     }
 }

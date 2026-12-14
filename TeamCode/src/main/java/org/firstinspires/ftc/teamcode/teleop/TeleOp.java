@@ -3,25 +3,20 @@ package org.firstinspires.ftc.teamcode.teleop;
 import com.seattlesolvers.solverslib.photon.PhotonCore;
 
 import org.firstinspires.ftc.teamcode.beaver.command.CommandOpMode;
-import org.firstinspires.ftc.teamcode.beaver.command.premade.Cycle;
-import org.firstinspires.ftc.teamcode.beaver.command.premade.Instant;
-import org.firstinspires.ftc.teamcode.beaver.command.premade.Parallel;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.Repeat;
-import org.firstinspires.ftc.teamcode.beaver.command.premade.WaitUntil;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Router;
 import org.firstinspires.ftc.teamcode.beaver.command.premade.router.Selector;
 import org.firstinspires.ftc.teamcode.beaver.util.Side;
 import org.firstinspires.ftc.teamcode.beaver.util.Transform;
 import org.firstinspires.ftc.teamcode.subsystems.Flower;
 import org.firstinspires.ftc.teamcode.subsystems.Localizer;
+import org.firstinspires.ftc.teamcode.subsystems.VoltageSensor;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Score;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Transfer;
-import org.firstinspires.ftc.teamcode.subsystems.VoltageSensor;
 import org.firstinspires.ftc.teamcode.subsystems.scoring.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Control;
 import org.firstinspires.ftc.teamcode.subsystems.swerve.Module;
-import org.opencv.features2d.SIFT;
 
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp
 public class TeleOp extends CommandOpMode {
@@ -82,14 +77,17 @@ public class TeleOp extends CommandOpMode {
 
         transfer.setStopper(true);
 
+        if (side == Side.BLUE)
+            localizer.setPosition(new Transform(-localizer.getPosition().getX(), -localizer.getPosition().getY(), localizer.getPosition().getTheta() + Math.PI));
+
         schedule(
                 new Repeat(() -> flower.setOut(gamepad.getYPressedToggle())),
                 new Repeat(() -> {
                         control.setDefense(gamepad.getX());
-                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(-localizer.getPosition().getTheta() + Math.PI / 2 * (side == Side.RED ? 1 : -1));
+                        Transform direction = new Transform(gamepad.getLeftY(), -gamepad.getLeftX(), -3 * Math.signum(gamepad.getRightX()) * gamepad.getRightX() * gamepad.getRightX()).rotateLateral(gamepad.getDpadUpPressedToggle() ? (-localizer.getPosition().getTheta() + Math.PI / 2 * (side == Side.RED ? 1 : -1)) : 0);
                         if (gamepad.getAPressedToggle()) {
                             double targetHeading = Math.round(localizer.getPosition().getTheta() / Math.PI * 2) * Math.PI / 2;
-                            direction = direction.withTheta((targetHeading - localizer.getPosition().getTheta()) * 0.8);
+                            direction = direction.withTheta((targetHeading - localizer.getPosition().getTheta()) * 2.1);
                         }
                         if (direction.norm(1) > 1) direction = direction.unit(1);
 
@@ -106,20 +104,32 @@ public class TeleOp extends CommandOpMode {
                 new Repeat(() -> {
                     if (gamepad.getBJustPressed()) localizer.setPosition(localizer.getPosition().withTheta(side == Side.RED ? Math.PI / 2 : -Math.PI / 2));
                 }),
-                new Repeat(() -> turret.setAngle(localizer.getPosition().relativeAngleTo(new Transform(Math.copySign(0.4966807948, localizer.getPosition().getX()), 0.3354486814 * (side == Side.RED ? -1 : 1))))),
+                new Repeat(() -> {
+                    if (gamepadAssistant.getLeftStickPressedToggle()) turret.setAngle(Math.PI);
+                    turret.setAngle(localizer.getPosition().relativeAngleTo(new Transform(Math.copySign(0.4966807948, localizer.getPosition().getX()), 0.3354486814 * (side == Side.RED ? -1 : 1))));
+                }),
                 new Repeat(() -> localizer.setHiveAngles(
                         Math.PI / 6 * (gamepadAssistant.getDpadUp() ? 1 : -1),
                         Math.PI / 6 * (gamepadAssistant.getY() ? 1 : -1),
                         gamepadAssistant.getDpadUp() || gamepadAssistant.getDpadDown(),
                         gamepadAssistant.getY() || gamepadAssistant.getX()
                 )),
-                new Repeat(() -> voltageSensor.setOverrideSlowdown(gamepadAssistant.getRightBumper() && gamepadAssistant.getLeftBumper()))
+                new Repeat(() -> voltageSensor.setOverrideSlowdown(gamepadAssistant.getRightBumper() && gamepadAssistant.getLeftBumper())),
+                new Repeat(() -> {
+                    if (gamepad.getDpadRight()) {
+                        localizer.setPosition((side == Side.RED ? new Transform(1.5, -0.3, 0) : new Transform(-1.5, 0.3, Math.PI)));
+                    }
+                    if (gamepad.getDpadLeft()) {
+                        localizer.setPosition((side == Side.BLUE ? new Transform(1.5, 0.3, 0) : new Transform(-1.5, -0.3, Math.PI)));
+                    }
+                })
         );
     }
 
     public void periodic() {
         addData("dt", getDt() * 1000);
         addData("GetRightX", gamepad.getRightX());
+        addData("pos", localizer.getPosition());
         shooter.setSpeed(300);
         shooter.setHood(1);
     }
